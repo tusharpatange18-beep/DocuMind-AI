@@ -46,7 +46,7 @@ class AskResponse(BaseModel):
     sources: list[dict[str, Any]]
 
 
-@router.get("/")
+@router.get("/health")
 async def health_check():
     return {"status": "DocuMind AI backend running"}
 

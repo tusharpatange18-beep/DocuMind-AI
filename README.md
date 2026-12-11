@@ -1,16 +1,29 @@
+---
+title: DocuMind AI
+emoji: 📄
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # DocuMind AI (FastAPI + Vanilla Frontend)
 
 ## Setup (important)
 
-- Create a `.env` file in `rag-chatbot/` (do not commit it).
-- Start from `.env.example` and set `GOOGLE_API_KEY`.
+- Create a `.env` file in the repo root (do not commit it).
+- Set `GOOGLE_API_KEY` in it.
 
 ## Backend
 
 ### Install
 
+Use Python 3.11 or 3.12 (`faiss-cpu` and `torch` have no wheels for 3.14 yet).
+From the repo root:
+
 ```bash
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 ```
 
 ### OCR for scanned PDFs (optional)
@@ -31,14 +44,17 @@ Environment variables (Windows examples):
 
 ### Run
 
-From the `rag-chatbot/` folder:
+From the `backend/` folder:
 
 ```bash
-uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
+The backend imports `app.*`, so it must run from inside `backend/`. Open
+`http://127.0.0.1:8000` for the UI and `http://127.0.0.1:8000/health` for the health check.
+
 Backend endpoints:
-- `GET /` health check
+- `GET /health` health check
 - `POST /upload-pdf` (multipart form field: `file`)
 - `POST /rebuild-knowledge-base`
 - `POST /ask` JSON: `{ "question": "..." }`
@@ -62,57 +78,37 @@ The frontend expects the backend at:
 
 ## Hosting (free options)
 
-You can host this as **two services** (recommended for free tiers):
+One service hosts both the UI and the API: `backend/main.py` serves `frontend/` at `/`
+and the API on the same origin, so there is no CORS setup and no second deployment.
 
-### 1) Host the backend (FastAPI) for free
+### Docker Space on Hugging Face (recommended)
 
-Good free options:
-- **Render (Free Web Service)**: simplest for FastAPI; sleeps when idle.
-- **Google Cloud Run**: generous free tier, but requires adding a billing account.
+The embedding model needs roughly 1 GB of RAM, which is more than a 512 MB free
+Render instance provides. A free CPU Space has far more headroom.
 
-#### Render steps (recommended)
-
-1. Push this repo to GitHub.
-2. In Render, you can deploy either:
-	- **Blueprint** (recommended): **New → Blueprint** and select this repo (uses `render.yaml`).
-	- Or manually: **New → Web Service** → connect your repo.
-3. If deploying manually, set **Root Directory** to `rag-chatbot` (so `backend/` and `requirements.txt` are found).
-4. Build Command: (leave blank) or `pip install -r requirements.txt`
-5. Start Command:
-
+1. Create a Space: **New Space → Docker → Blank**, name it `documind-ai`.
+2. Push this repo to the Space:
 	```bash
-	uvicorn backend.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+	git remote add hf https://huggingface.co/spaces/YOUR_USER/documind-ai
+	git push hf main
 	```
+3. In **Settings → Variables and secrets**, add a secret `GOOGLE_API_KEY`.
+4. Wait for the build, then open `https://YOUR_USER-documind-ai.hf.space`.
 
-6. Add environment variables:
-	- `GOOGLE_API_KEY` (required)
-	- `CORS_ALLOW_ORIGINS` (recommended): your frontend URL, e.g. `https://your-site.pages.dev`
-	- Optional but recommended for persistence (Supabase Storage):
-	  - `STORAGE_BACKEND=supabase`
-	  - `SUPABASE_URL` (from Supabase project settings)
-	  - `SUPABASE_SERVICE_ROLE_KEY` (server secret; keep it private)
-	  - `SUPABASE_STORAGE_BUCKET` (bucket name; default `rag-chatbot`)
-	  - Optional: `SUPABASE_STORAGE_PREFIX` (folder prefix inside the bucket)
-	- Optional: `ASK_TIMEOUT_SECONDS`, `EMBED_MODEL_NAME`
+The image installs dependencies and bakes in `all-MiniLM-L6-v2`, so the first
+upload does not wait for a model download.
+
+### Render
+
+`render.yaml` deploys the backend from the repo root with the start command
+`cd backend && uvicorn main:app`. Use **New → Blueprint** and pick this repo.
+
+Set `GOOGLE_API_KEY` when prompted. The free plan has 512 MB RAM; if the service
+restarts during an upload, move to a larger instance or to a Docker Space.
 
 Notes about free hosting:
-- Free instances usually have **ephemeral disk**. Uploads and rebuilt indexes may reset when the service sleeps/redeploys.
-- With Supabase Storage configured, uploaded PDFs and rebuilt knowledge-base artifacts are persisted automatically.
-
-### 2) Host the frontend (static) for free
-
-Good free options:
-- **Cloudflare Pages**
-- **GitHub Pages**
-- **Netlify**
-
-Deploy the `rag-chatbot/frontend/` folder as a static site.
-
-Then set the backend URL in the frontend by editing:
-- [frontend/index.html](frontend/index.html) → set `<meta name="api-base" content="https://YOUR-BACKEND-URL">`
-
-Alternatively, you can keep it empty and open the site with a query param:
-- `https://your-frontend.site/?api=https://YOUR-BACKEND-URL`
+- Free instances have **ephemeral disk**. Uploads and rebuilt indexes reset when the service restarts.
+- With Supabase Storage configured, uploaded PDFs and rebuilt artifacts are persisted automatically (see below).
 
 ## Persistent storage (recommended for hosted deployments)
 

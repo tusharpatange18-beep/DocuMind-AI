@@ -1,5 +1,5 @@
-const FALLBACK_API_BASE = "http://127.0.0.1:8000";
-let API_BASE = FALLBACK_API_BASE;
+const LOCAL_API_BASE = "http://127.0.0.1:8000";
+let API_BASE = LOCAL_API_BASE;
 
 function normalizeBase(u) {
   return (u || "").trim().replace(/\/+$/, "");
@@ -12,24 +12,19 @@ function getConfiguredApiBase() {
   return normalizeBase(window.API_BASE || fromQuery || fromMeta || "");
 }
 
+function isLocalHost() {
+  const host = window.location.hostname;
+  return host === "" || host === "localhost" || host === "127.0.0.1";
+}
+
 async function initApiBase() {
   const configured = getConfiguredApiBase();
   if (configured) {
     API_BASE = configured;
     return;
   }
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 800);
-    const res = await fetch("/", { method: "GET", signal: controller.signal });
-    clearTimeout(timer);
-    const data = await res.json().catch(() => null);
-    if (res.ok && data && typeof data.status === "string" && data.status.includes("DocuMind")) {
-      API_BASE = "";
-      return;
-    }
-  } catch (_) {}
-  API_BASE = FALLBACK_API_BASE;
+  // When hosted, the backend also serves this page, so the API is same-origin.
+  API_BASE = isLocalHost() ? LOCAL_API_BASE : "";
 }
 
 const el = (id) => document.getElementById(id);

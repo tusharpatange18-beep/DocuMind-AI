@@ -3,24 +3,31 @@ services:
     name: documind-ai-backend
     env: python
     plan: free
-    rootDir: rag-chatbot
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    # Repo root, not "rag-chatbot": backend/ and frontend/ live here.
+    rootDir: .
+    buildCommand: pip install -r backend/requirements.txt
+    # The backend imports "app.*", so it must start from inside backend/.
+    startCommand: cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
     autoDeploy: true
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
       - key: GOOGLE_API_KEY
         sync: false
-      - key: STORAGE_BACKEND
-        value: supabase
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
-      - key: SUPABASE_STORAGE_BUCKET
-        value: rag-chatbot
       - key: CORS_ALLOW_ORIGINS
         sync: false
+      - key: STORAGE_BACKEND
+        value: local
       - key: ASK_TIMEOUT_SECONDS
         value: "120"
       - key: EMBED_MODEL_NAME
         value: all-MiniLM-L6-v2
+      # Optional: keep uploads and the index after restarts (Supabase Storage).
+      # - key: STORAGE_BACKEND
+      #   value: supabase
+      # - key: SUPABASE_URL
+      #   sync: false
+      # - key: SUPABASE_SERVICE_ROLE_KEY
+      #   sync: false
+      # - key: SUPABASE_STORAGE_BUCKET
+      #   value: rag-chatbot

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
+
 import uvicorn
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api import router as api_router
 
@@ -29,6 +32,12 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+
+# Same-origin frontend: when the frontend folder is present next to backend/,
+# serve it from this process so one URL hosts both the UI and the API.
+FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
 
 
 # 🔥 IMPORTANT FOR RENDER DEPLOYMENT
