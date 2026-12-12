@@ -208,6 +208,8 @@ async function apiJson(path, options = {}) {
   // Asking and rebuilding the index are slow; everything else is quick.
   let timeoutMs = 30000;
   if (path === "/ask") timeoutMs = 125000;
+  // Uploading also indexes the PDF, which is slow on a free 0.1-CPU host.
+  if (path === "/upload-pdf") timeoutMs = 300000;
   if (path === "/rebuild-knowledge-base") timeoutMs = 300000;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

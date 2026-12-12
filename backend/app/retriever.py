@@ -10,20 +10,13 @@ from functools import lru_cache
 
 from app.faiss_store import load_faiss_index
 from app.persistence import ensure_kb_artifacts
+from app.embeddings import embed_query
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 METADATA_PATH = PROJECT_ROOT / "data" / "processed_data" / "metadata.json"
 CHUNKS_PATH = PROJECT_ROOT / "data" / "processed_data" / "chunks.json"
 
 TOP_K = 5
-EMBED_MODEL_NAME = os.getenv("EMBED_MODEL_NAME", "all-MiniLM-L6-v2")
-
-
-@lru_cache(maxsize=1)
-def _get_embedding_model():
-    # 🔥 Lazy import (important for Render startup)
-    from sentence_transformers import SentenceTransformer
-    return SentenceTransformer(EMBED_MODEL_NAME, device="cpu")
 
 
 @lru_cache(maxsize=1)
@@ -112,8 +105,7 @@ def _keyword_ranking(query: str) -> list[int]:
 def _meaning_ranking(query: str) -> list[int]:
     # Rank chunks by meaning, using the embedding model and FAISS.
     index = _get_index()
-    model = _get_embedding_model()
-    query_embedding = model.encode([query], convert_to_numpy=True)
+    query_embedding = embed_query(query)
     # The index is small (a few hundred chunks), so rank every chunk.
     _distances, indices = index.search(query_embedding, index.ntotal)
     return [int(i) for i in indices[0] if int(i) >= 0]

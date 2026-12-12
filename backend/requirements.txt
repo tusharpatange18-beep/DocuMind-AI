@@ -2,7 +2,7 @@ fastapi
 uvicorn
 python-multipart
 pypdf
-sentence-transformers
+fastembed==0.9.1
 faiss-cpu
 numpy
 google-generativeai

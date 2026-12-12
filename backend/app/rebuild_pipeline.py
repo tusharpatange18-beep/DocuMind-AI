@@ -12,7 +12,9 @@ from typing import Any
 
 import faiss
 import numpy as np
-from sentence_transformers import SentenceTransformer
+
+from app.embeddings import embed_documents, model_name as embedding_model_name
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -30,16 +32,7 @@ CACHE_DIR = PROCESSED_DIR / "cache"
 CACHE_INDEX_PATH = CACHE_DIR / "index.json"
 CACHE_VERSION = 1
 
-EMBED_MODEL_NAME = os.getenv("EMBED_MODEL_NAME", "all-MiniLM-L6-v2")
-
-_EMBEDDER: SentenceTransformer | None = None
-
-
-def _get_embedder() -> SentenceTransformer:
-    global _EMBEDDER
-    if _EMBEDDER is None:
-        _EMBEDDER = SentenceTransformer(EMBED_MODEL_NAME, device="cpu")
-    return _EMBEDDER
+EMBED_MODEL_NAME = embedding_model_name()
 
 
 def _stable_id_for_pdf_name(pdf_name: str) -> str:
@@ -62,6 +55,7 @@ def _rebuild_config_signature(
         "chunk_overlap": int(chunk_overlap),
         "embed_batch_size": int(embed_batch_size),
         "embed_model": EMBED_MODEL_NAME,
+        "embed_backend": "fastembed",
         "ocr_workers": int(ocr_workers),
         "ocr_mode": (ocr_mode or "auto"),
     }
@@ -430,14 +424,8 @@ def rebuild_knowledge_base() -> None:
                 continue
 
             texts = [c["chunk_text"] for c in local_chunks]
-            model = _get_embedder()
             print(f"[rebuild] embedding {pdf_name} (chunks={len(texts)}, batch_size={embed_batch_size})...", flush=True)
-            vectors = model.encode(
-                texts,
-                convert_to_numpy=True,
-                batch_size=embed_batch_size,
-                show_progress_bar=False,
-            )
+            vectors = embed_documents(texts, batch_size=embed_batch_size)
 
             paths.chunks_json.parent.mkdir(parents=True, exist_ok=True)
             paths.chunks_json.write_text(json.dumps(local_chunks, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -489,14 +477,8 @@ def rebuild_knowledge_base() -> None:
             continue
 
         texts2 = [c["chunk_text"] for c in local_chunks2]
-        model2 = _get_embedder()
         print(f"[rebuild] embedding {pdf_name} (chunks={len(texts2)}, batch_size={embed_batch_size})...", flush=True)
-        vectors2 = model2.encode(
-            texts2,
-            convert_to_numpy=True,
-            batch_size=embed_batch_size,
-            show_progress_bar=False,
-        )
+        vectors2 = embed_documents(texts2, batch_size=embed_batch_size)
 
         paths.chunks_json.parent.mkdir(parents=True, exist_ok=True)
         paths.chunks_json.write_text(json.dumps(local_chunks2, indent=2, ensure_ascii=False), encoding="utf-8")
